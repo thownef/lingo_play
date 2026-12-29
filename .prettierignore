@@ -1,0 +1,6 @@
+docs/superpowers
+.superpowers
+dist
+coverage
+apps/server/src/generated
+package-lock.json
