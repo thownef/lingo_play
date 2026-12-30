@@ -20,6 +20,7 @@ describe('AppModule', () => {
     delete process.env.PORT;
     process.env.NODE_ENV = 'test';
     process.env.DATABASE_URL = 'postgresql://u:p@localhost:5432/db';
+    process.env.JWT_ACCESS_SECRET = 'unit-test-secret-of-at-least-32-chars';
   });
 
   afterAll(() => {

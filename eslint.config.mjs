@@ -32,6 +32,10 @@ export default defineConfig(
   {
     files: ['apps/client/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
+    rules: {
+      // Enums are compared with plain values from the API.
+      '@typescript-eslint/no-unsafe-enum-comparison': 'off',
+    },
   },
   prettier,
 );

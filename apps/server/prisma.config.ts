@@ -11,6 +11,7 @@ if (existsSync(envFile)) {
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
+  migrations: { path: 'prisma/migrations' },
   // `prisma generate` never connects, so it must also work without a .env.
   datasource: { url: process.env.DATABASE_URL ?? '' },
 });

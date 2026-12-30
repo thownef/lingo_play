@@ -1,9 +1,9 @@
-import { Logger, type INestApplication } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { PrismaPg } from '@prisma/adapter-pg';
 import request from 'supertest';
-import type { App } from 'supertest/types';
 import { configureApp } from '../src/app.setup';
 import type { Env } from '../src/config/env';
 import { PrismaClient } from '../src/generated/prisma/client';
@@ -17,7 +17,6 @@ if (!databaseUrl) {
   throw new Error('DATABASE_URL is required: create .env from .env.example');
 }
 
-/** A client with none of the settings that PrismaService adds. */
 const plainClient = () =>
   new PrismaClient({
     adapter: new PrismaPg({ connectionString: databaseUrl }),
@@ -28,10 +27,10 @@ const readTimezone = (client: PrismaClient) =>
 
 describe('health (e2e)', () => {
   let proxy: TcpProxy;
-  let app: INestApplication<App> | undefined;
+  let app: NestExpressApplication | undefined;
   let logWarn: jest.SpyInstance;
 
-  async function startApp(): Promise<INestApplication<App>> {
+  async function startApp(): Promise<NestExpressApplication> {
     // ConfigModule validates the environment as soon as AppModule is loaded,
     // so load it only after DATABASE_URL points at the proxy.
     const { AppModule } =
@@ -42,8 +41,9 @@ describe('health (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleRef.createNestApplication<INestApplication<App>>({
+    app = moduleRef.createNestApplication<NestExpressApplication>({
       logger: false,
+      bodyParser: false,
     });
     configureApp(app);
     await app.init();
@@ -89,27 +89,26 @@ describe('health (e2e)', () => {
   it('reports live and ready', async () => {
     await startApp();
 
-    await http().get('/health/live').expect(200, { status: 'ok' });
+    await http().get('/api/health/live').expect(200, { status: 'ok' });
     await http()
-      .get('/health/ready')
+      .get('/api/health/ready')
       .expect(200, { status: 'ok', checks: { database: 'up' } });
   });
 
   it('survives a dropped database and recovers', async () => {
     await startApp();
-    await http().get('/health/ready').expect(200);
+    await http().get('/api/health/ready').expect(200);
 
     proxy.setMode('refuse');
-    const res = await http().get('/health/ready').expect(503);
+    const res = await http().get('/api/health/ready').expect(503);
     expect(res.body).toMatchObject({
       code: 'DATABASE_UNAVAILABLE',
       message: 'Database is unavailable',
-      path: '/health/ready',
     });
-    await http().get('/health/live').expect(200);
+    await http().get('/api/health/live').expect(200);
 
     proxy.setMode('forward');
-    await http().get('/health/ready').expect(200);
+    await http().get('/api/health/ready').expect(200);
   });
 
   it('recovers when several pooled connections drop at once', async () => {
@@ -129,54 +128,55 @@ describe('health (e2e)', () => {
     proxy.setMode('refuse');
     proxy.setMode('forward');
 
-    await http().get('/health/ready').expect(200);
+    await http().get('/api/health/ready').expect(200);
   });
 
   it('times out when the database hangs, then recovers', async () => {
     await startApp();
-    await http().get('/health/ready').expect(200);
+    await http().get('/api/health/ready').expect(200);
 
     proxy.setMode('hang');
     const startedAt = Date.now();
-    await http().get('/health/ready').expect(503);
+    await http().get('/api/health/ready').expect(503);
     expect(Date.now() - startedAt).toBeLessThan(3000);
 
     proxy.setMode('forward');
-    await http().get('/health/ready').expect(200);
+    await http().get('/api/health/ready').expect(200);
   });
 
   it('answers more parallel probes than the pool has connections', async () => {
     const running = await startApp();
-    // One shared listener: supertest would otherwise open and close its own.
     await running.listen(0, '127.0.0.1');
-    await http().get('/health/ready').expect(200);
+    await http().get('/api/health/ready').expect(200);
 
     proxy.setMode('hang');
     const startedAt = Date.now();
     await Promise.all(
-      Array.from({ length: 25 }, () => http().get('/health/ready').expect(503)),
+      Array.from({ length: 25 }, () =>
+        http().get('/api/health/ready').expect(503),
+      ),
     );
     expect(Date.now() - startedAt).toBeLessThan(3000);
 
     proxy.setMode('forward');
-    await http().get('/health/ready').expect(200);
+    await http().get('/api/health/ready').expect(200);
   });
 
   it('starts while the database is down', async () => {
     proxy.setMode('refuse');
     await startApp();
 
-    await http().get('/health/live').expect(200, { status: 'ok' });
-    await http().get('/health/ready').expect(503);
+    await http().get('/api/health/live').expect(200, { status: 'ok' });
+    await http().get('/api/health/ready').expect(503);
   });
 
   it('closes within a bound while the database hangs', async () => {
     const running = await startApp();
-    await http().get('/health/ready').expect(200);
+    await http().get('/api/health/ready').expect(200);
 
     // The probe's query stays in flight on the pooled connection.
     proxy.setMode('stall');
-    await http().get('/health/ready').expect(503);
+    await http().get('/api/health/ready').expect(503);
 
     const startedAt = Date.now();
     await running.close();
@@ -185,9 +185,6 @@ describe('health (e2e)', () => {
     expect(logWarn).toHaveBeenCalledWith(
       'Database disconnect timed out after 5000 ms',
     );
-
-    // The abandoned query and its timer end when the hooks around this test
-    // drop the proxy's connections, so they do not keep Jest running.
   }, 15_000);
 
   it('uses UTC even when the role defaults to another timezone', async () => {

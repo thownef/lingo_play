@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Hidden at first, so that a quick request shows no flicker. */
+  --animate-appear-late: appear-late 0s 200ms both;
+
+  @keyframes appear-late {
+    from {
+      opacity: 0;
+    }
+  }
+}

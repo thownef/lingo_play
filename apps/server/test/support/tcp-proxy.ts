@@ -12,15 +12,11 @@ export type TcpProxyMode = 'forward' | 'refuse' | 'hang' | 'stall';
 
 export type TcpProxy = {
   port: number;
-  /**
-   * Except for `stall`, also drops the open connections, which belong to the
-   * previous mode.
-   */
+  /** Except for `stall`, also drops the open connections. */
   setMode(mode: TcpProxyMode): void;
   close(): Promise<void>;
 };
 
-/** A local TCP proxy that can imitate a broken database. */
 export async function startTcpProxy(target: {
   host: string;
   port: number;

@@ -79,15 +79,13 @@ Quy tắc đã chốt: mọi mốc thời gian (`createdAt`, `updatedAt`, `expir
 
 ```json
 {
-  "statusCode": 503,
   "code": "DATABASE_UNAVAILABLE",
-  "message": "Database is unavailable",
-  "path": "/health/ready",
-  "timestamp": "2026-12-29T12:00:00.000Z"
+  "message": "Database is unavailable"
 }
 ```
 
 - Trường `details` là tùy chọn, dành cho lỗi validation.
+- Không có `statusCode`, `path`, `timestamp` (bỏ ngày 2026-12-30): HTTP status đã có mã, còn hai trường kia không ai dùng.
 - Lỗi không lường trước trả `INTERNAL_ERROR` và `Internal server error`. Chi tiết chỉ ghi vào log phía server.
 
 ## Web

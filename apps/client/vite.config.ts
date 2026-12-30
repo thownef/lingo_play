@@ -4,21 +4,29 @@ import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 
-// The API reads its port from the same file. Shell variables win over it.
 const rootDir = fileURLToPath(new URL('../../', import.meta.url));
 
-export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss()],
-  server: {
-    port: 5173,
-    strictPort: true,
-    proxy: {
-      '/api': {
-        target: `http://localhost:${loadEnv(mode, rootDir, 'PORT').PORT || 3001}`,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-      },
+const apiPort = (mode: string) => loadEnv(mode, rootDir, 'PORT').PORT || 3001;
+
+const devServer = (mode: string) => ({
+  port: 5173,
+  strictPort: true,
+  proxy: {
+    '/api': {
+      // The API listens on IPv4 only, and `localhost` may resolve to ::1.
+      target: `http://127.0.0.1:${apiPort(mode)}`,
     },
   },
+});
+
+export default defineConfig(({ command, mode }) => ({
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
+  // loadEnv() also applies NODE_ENV, which would put development React into
+  // a build.
+  server: command === 'serve' ? devServer(mode) : undefined,
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
