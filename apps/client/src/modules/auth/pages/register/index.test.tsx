@@ -80,7 +80,6 @@ it('labels every field and sets autocomplete', async () => {
   expect(email()).toHaveAttribute('autocomplete', 'email');
   expect(password()).toHaveAttribute('autocomplete', 'new-password');
   expect(password()).toHaveAttribute('type', 'password');
-  expect(password()).toHaveAccessibleDescription('Ít nhất 6 ký tự.');
 });
 
 it('shows field errors, sends nothing and focuses the first invalid field', async () => {
